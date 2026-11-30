@@ -96,7 +96,7 @@ Function Set-SCEPmanEndpoint {
         Settings       = $EndpointSettings
     }
 
-    if ($DeploymentSlotName) { $SetAppSettingsParameters.DeploymentSlotName = $DeploymentSlotName }
+    if ($DeploymentSlotName) { $SetAppSettingsParameters.Slot = $DeploymentSlotName }
 
     if ($PSCmdlet.ShouldProcess($SCEPmanAppServiceName, "Configuring $Endpoint endpoint settings")) {
         SetAppSettings @SetAppSettingsParameters
