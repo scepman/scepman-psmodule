@@ -107,6 +107,9 @@ function New-SCEPmanDeploymentSlot
         }
     }
 
+    Write-Information "Connecting new Deployment Slot to Log Analytics"
+    Set-LoggingConfigInAppSettings -SubscriptionId $subscription.Id -AppServiceName $SCEPmanAppServiceName -ResourceGroup $SCEPmanResourceGroup -DeploymentSlotName $DeploymentSlotName -ServicePrincipals $servicePrincipals -DeploymentSlots @($DeploymentSlotName)
+
     Write-Information "Adding permissions to Key Vault"
     $keyvault = FindConfiguredKeyVault -SCEPmanAppServiceName $SCEPmanAppServiceName -SCEPmanResourceGroup $SCEPmanResourceGroup -SubscriptionId $subscription.Id
     Write-Verbose "Key Vault $($keyvault.name) identified"

@@ -267,6 +267,41 @@ Describe 'Log Analytics' {
         Should -Invoke AddAppRoleAssignmentsForLogIngestionAPI -Exactly 2 -ParameterFilter { $DcrResourceId -eq $dcrDetails.id }
     }
 
+    It 'assigns the Monitoring Metrics Publisher role to a new deployment slot identity using the inherited DCR' {
+        $dcrDetails = @{
+            id = '/subscriptions/sub-1/resourceGroups/rg-scepman/providers/Microsoft.Insights/dataCollectionRules/dcr-scepmanlogs'
+            immutableId = 'dcr-immutable-id'
+            endpoints = @{ logsIngestion = 'https://new.ingest' }
+        }
+
+        Mock ReadAppSetting {
+            throw "Unexpected setting lookup: $SettingName in slot $Slot"
+        }
+        Mock ReadAppSetting {
+            return $null
+        } -ParameterFilter { $SettingName -eq 'AppConfig:LoggingConfig:WorkspaceId' -and $Slot -eq 'staging' }
+        Mock ReadAppSetting {
+            return 'dcr-immutable-id'
+        } -ParameterFilter { $SettingName -eq 'AppConfig:LoggingConfig:RuleId' -and $Slot -eq 'staging' }
+        Mock GetDataCollectionRule {
+            return $dcrDetails
+        } -ParameterFilter { $DcrId -eq 'dcr-immutable-id' -and $SubscriptionId -eq 'sub-1' }
+        Mock RemoveAppSettings {
+            $Slot | Should -Be 'staging'
+        }
+        Mock SetAppSettings {
+            $Slot | Should -Be 'staging'
+        }
+        Mock AddAppRoleAssignmentsForLogIngestionAPI { }
+
+        Set-LoggingConfigInAppSettings -SubscriptionId 'sub-1' -ResourceGroup 'rg-scepman' -AppServiceName 'app-scepman' -DeploymentSlotName 'staging' -servicePrincipals @('sp-slot') -DeploymentSlots @('staging')
+
+        Should -Invoke GetDataCollectionRule -Exactly 1
+        Should -Invoke RemoveAppSettings -Exactly 1
+        Should -Invoke SetAppSettings -Exactly 1
+        Should -Invoke AddAppRoleAssignmentsForLogIngestionAPI -Exactly 1 -ParameterFilter { $DcrResourceId -eq $dcrDetails.id -and $ServicePrincipal -eq 'sp-slot' }
+    }
+
     It 'always assigns the Monitoring Metrics Publisher role for Log Ingestion API' {
         Mock Invoke-Az { } -ParameterFilter {
             $azCommand[0] -eq 'role' -and
