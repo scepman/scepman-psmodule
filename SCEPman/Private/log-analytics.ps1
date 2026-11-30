@@ -44,7 +44,14 @@ function GetDataCollectionRule {
 
     if($PSCmdlet.ParameterSetName -eq 'ByDcrId') {
         Write-Verbose "Looking for data collection rule with id $DcrId"
-        $dataCollectionRule = Invoke-Az @("graph", "query", "--subscriptions", $SubscriptionId, "-q", "Resources | where type == 'microsoft.insights/datacollectionrules' and properties.immutableId == '$DcrId' | project id, name, location, resourceGroup, endpoints = properties.endpoints, immutableId = properties.immutableId") | Convert-LinesToObject
+        $dcrByIdQuery = "Resources | where type == 'microsoft.insights/datacollectionrules' and properties.immutableId == '$DcrId' | project id, name, location, resourceGroup, endpoints = properties.endpoints, immutableId = properties.immutableId"
+        $dataCollectionRule = Invoke-Az @("graph", "query", "--subscriptions", $SubscriptionId, "-q", $dcrByIdQuery) | Convert-LinesToObject
+
+        # The DCR may live in another subscription, e.g. for a SCEPman clone in a different subscription
+        if($dataCollectionRule.count -eq 0) {
+            Write-Verbose "Data collection rule with id $DcrId not found in subscription $SubscriptionId. Searching all accessible subscriptions."
+            $dataCollectionRule = Invoke-Az @("graph", "query", "-q", $dcrByIdQuery) | Convert-LinesToObject
+        }
     }
 
     if($PSCmdlet.ParameterSetName -eq 'ByResourceGroup') {
