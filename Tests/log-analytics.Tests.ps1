@@ -58,6 +58,31 @@ Describe 'Log Analytics' {
         }
     }
 
+    It 'finds a data collection rule in another subscription when it is not in the given one' {
+        $dcr = @{ id = '/subscriptions/sub-source/resourceGroups/rg-source/providers/Microsoft.Insights/dataCollectionRules/dcr-scepmanlogs'; name = 'dcr-scepmanlogs'; immutableId = 'dcr-immutable-id' }
+
+        Mock Invoke-Az {
+            param($azCommand, $maxRetries)
+            throw "Unexpected command: $(Format-InvokeAzCommand -azCommand $azCommand)"
+        }
+        Mock Invoke-Az {
+            return New-GraphQueryResult @()
+        } -ParameterFilter {
+            $azCommand[0] -eq 'graph' -and $azCommand[1] -eq 'query' -and
+            $azCommand[2] -eq '--subscriptions' -and $azCommand[3] -eq 'sub-clone'
+        }
+        Mock Invoke-Az {
+            return New-GraphQueryResult @($dcr)
+        } -ParameterFilter {
+            $azCommand[0] -eq 'graph' -and $azCommand[1] -eq 'query' -and
+            $azCommand[2] -eq '-q' -and $azCommand[3].Contains("properties.immutableId == 'dcr-immutable-id'")
+        }
+
+        $result = GetDataCollectionRule -DcrId 'dcr-immutable-id' -SubscriptionId 'sub-clone'
+
+        $result.id | Should -Be $dcr.id
+    }
+
     It 'migrates an existing custom table and updates the schema when required columns are missing' {
         $workspaceAccount = @{ name = 'law-prod'; resourceGroup = 'rg-scepman'; location = 'westeurope' }
         $tableDetails = @{
