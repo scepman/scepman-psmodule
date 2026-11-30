@@ -107,8 +107,14 @@ function New-SCEPmanDeploymentSlot
         }
     }
 
-    Write-Information "Connecting new Deployment Slot to Log Analytics"
-    Set-LoggingConfigInAppSettings -SubscriptionId $subscription.Id -AppServiceName $SCEPmanAppServiceName -ResourceGroup $SCEPmanResourceGroup -DeploymentSlotName $DeploymentSlotName -ServicePrincipals $servicePrincipals -DeploymentSlots @($DeploymentSlotName)
+    Write-Information "Adding permissions for Log Ingestion API"
+    $dcrId = ReadAppSetting -AppServiceName $SCEPmanAppServiceName -ResourceGroup $SCEPmanResourceGroup -SettingName "AppConfig:LoggingConfig:RuleId"
+    if ($dcrId -and $PSCmdlet.ShouldProcess($DeploymentSlotName, "Adding Data Collection Rule permissions to new deployment slot")) {
+        Write-Information "Found configured data collection rule. Confirm resource and add permission."
+        $DataCollectionRule = GetDataCollectionRule -DcrId $dcrId -SubscriptionId $subscription.Id
+
+        AddAppRoleAssignmentsForLogIngestionAPI -DcrResourceId $DataCollectionRule.id -ServicePrincipal $serviceprincipalsc.principalId
+    }
 
     Write-Information "Adding permissions to Key Vault"
     $keyvault = FindConfiguredKeyVault -SCEPmanAppServiceName $SCEPmanAppServiceName -SCEPmanResourceGroup $SCEPmanResourceGroup -SubscriptionId $subscription.Id
