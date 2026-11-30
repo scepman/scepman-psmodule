@@ -112,8 +112,11 @@ function New-SCEPmanDeploymentSlot
     if ($dcrId -and $PSCmdlet.ShouldProcess($DeploymentSlotName, "Adding Data Collection Rule permissions to new deployment slot")) {
         Write-Information "Found configured data collection rule. Confirm resource and add permission."
         $DataCollectionRule = GetDataCollectionRule -DcrId $dcrId -SubscriptionId $subscription.Id
-
-        AddAppRoleAssignmentsForLogIngestionAPI -DcrResourceId $DataCollectionRule.id -ServicePrincipal $serviceprincipalsc.principalId
+        if ($null -ne $DataCollectionRule) {
+            AddAppRoleAssignmentsForLogIngestionAPI -DcrResourceId $DataCollectionRule.id -ServicePrincipal $serviceprincipalsc.principalId
+        } else {
+            Write-Warning "Data Collection Rule $dcrId configured in the SCEPman App Service could not be found. The deployment slot will not be able to send logs to Log Analytics. Run Complete-SCEPmanInstallation to repair the logging configuration."
+        }
     }
 
     Write-Information "Adding permissions to Key Vault"
