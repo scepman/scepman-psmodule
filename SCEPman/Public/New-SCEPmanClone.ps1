@@ -138,8 +138,11 @@ function New-SCEPmanClone
         if ($DcrId) {
             Write-Information "Found configured data collection rule. Confirm resource and add permission."
             $DataCollectionRule = GetDataCollectionRule -DcrId $DcrId -SubscriptionId $sourceSubscription.Id
-
-            AddAppRoleAssignmentsForLogIngestionAPI -DcrResourceId $DataCollectionRule.id -ServicePrincipal $serviceprincipalsc.principalId
+            if ($null -ne $DataCollectionRule) {
+                AddAppRoleAssignmentsForLogIngestionAPI -DcrResourceId $DataCollectionRule.id -ServicePrincipal $serviceprincipalsc.principalId
+            } else {
+                Write-Warning "Data Collection Rule $DcrId configured in the source App Service could not be found. The clone will not be able to send logs to Log Analytics. Run Complete-SCEPmanInstallation to repair the logging configuration."
+            }
         }
     }
 
