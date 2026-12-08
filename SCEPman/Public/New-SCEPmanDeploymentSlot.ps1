@@ -61,7 +61,7 @@ function New-SCEPmanDeploymentSlot
     Write-Information "Setting resource group"
     if ([String]::IsNullOrWhiteSpace($SCEPmanResourceGroup)) {
         # No resource group given, search for it now
-        $SCEPmanResourceGroup = GetResourceGroup -SCEPmanAppServiceName $SCEPmanAppServiceName
+        $SCEPmanResourceGroup = GetResourceGroup -SCEPmanAppServiceName $SCEPmanAppServiceName -SubscriptionId $subscription.id
     }
 
     Write-Information "Getting existing SCEPman deployment slots"
@@ -100,16 +100,28 @@ function New-SCEPmanDeploymentSlot
         $storageAccountTableEndpoint = $existingTableStorageEndpointSetting.Trim('"')
         if(-not [string]::IsNullOrEmpty($storageAccountTableEndpoint)) {
         Write-Verbose "Storage Account Table Endpoint $storageAccountTableEndpoint found"
-        $ScStorageAccount = GetExistingStorageAccount -dataTableEndpoint $storageAccountTableEndpoint
+        $ScStorageAccount = GetExistingStorageAccount -dataTableEndpoint $storageAccountTableEndpoint -SubscriptionId $subscription.Id
         SetStorageAccountPermissions -SubscriptionId $subscription.Id -ScStorageAccount $ScStorageAccount -servicePrincipals $servicePrincipals
         } else {
             Write-Warning "No Storage Account found. Not adding any permissions."
         }
     }
 
+    Write-Information "Adding permissions for Log Ingestion API"
+    $dcrId = ReadAppSetting -AppServiceName $SCEPmanAppServiceName -ResourceGroup $SCEPmanResourceGroup -SettingName "AppConfig:LoggingConfig:RuleId"
+    if ($dcrId -and $PSCmdlet.ShouldProcess($DeploymentSlotName, "Adding Data Collection Rule permissions to new deployment slot")) {
+        Write-Information "Found configured data collection rule. Confirm resource and add permission."
+        $DataCollectionRule = GetDataCollectionRule -DcrId $dcrId -SubscriptionId $subscription.Id
+        if ($null -ne $DataCollectionRule) {
+            AddAppRoleAssignmentsForLogIngestionAPI -DcrResourceId $DataCollectionRule.id -ServicePrincipal $serviceprincipalsc.principalId
+        } else {
+            Write-Warning "Data Collection Rule $dcrId configured in the SCEPman App Service could not be found. The deployment slot will not be able to send logs to Log Analytics. Run Complete-SCEPmanInstallation to repair the logging configuration."
+        }
+    }
+
     Write-Information "Adding permissions to Key Vault"
-    $keyvault = FindConfiguredKeyVault -SCEPmanAppServiceName $SCEPmanAppServiceName -SCEPmanResourceGroup $SCEPmanResourceGroup
-    Write-Verbose "Key Vault $keyvaultname identified"
+    $keyvault = FindConfiguredKeyVault -SCEPmanAppServiceName $SCEPmanAppServiceName -SCEPmanResourceGroup $SCEPmanResourceGroup -SubscriptionId $subscription.Id
+    Write-Verbose "Key Vault $($keyvault.name) identified"
     if ($PSCmdlet.ShouldProcess($keyvault.name, "Adding key vault permissions to new deployment slot")) {
         AddSCEPmanPermissionsToKeyVault -KeyVault $keyvault -PrincipalId $serviceprincipalsc.principalId
     }

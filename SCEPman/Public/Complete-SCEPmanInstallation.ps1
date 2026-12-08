@@ -110,7 +110,7 @@ function Complete-SCEPmanInstallation
     Write-Information "Setting resource group"
     if ([String]::IsNullOrWhiteSpace($SCEPmanResourceGroup)) {
         # No resource group given, search for it now
-        $SCEPmanResourceGroup = GetResourceGroup -SCEPmanAppServiceName $SCEPmanAppServiceName
+        $SCEPmanResourceGroup = GetResourceGroup -SCEPmanAppServiceName $SCEPmanAppServiceName -SubscriptionId $subscription.id
     }
 
     if ([String]::IsNullOrWhiteSpace($CertMasterResourceGroup)) {
@@ -133,7 +133,7 @@ function Complete-SCEPmanInstallation
 
     if (-not $SkipCertificateMaster.IsPresent) {
         Write-Information "Getting Certificate Master web app"
-        $CertMasterAppServiceName = New-CertMasterAppService -TenantId $subscription.tenantId -SCEPmanAppServiceName $SCEPmanAppServiceName -SCEPmanResourceGroup $SCEPmanResourceGroup -CertMasterAppServiceName $CertMasterAppServiceName -CertMasterResourceGroup $CertMasterResourceGroup -DeploymentSlotName $DeploymentSlotName
+        $CertMasterAppServiceName = New-CertMasterAppService -TenantId $subscription.tenantId -SCEPmanAppServiceName $SCEPmanAppServiceName -SCEPmanResourceGroup $SCEPmanResourceGroup -CertMasterAppServiceName $CertMasterAppServiceName -CertMasterResourceGroup $CertMasterResourceGroup -DeploymentSlotName $DeploymentSlotName -SubscriptionId $subscription.id
 
         if ("Skipped" -eq $CertMasterAppServiceName) {
             $SkipCertificateMaster = $true
@@ -223,18 +223,18 @@ function Complete-SCEPmanInstallation
 
     if (-not $SkipLoggingConfig.IsPresent) {
         Write-Information "Connecting SCEPman to Log Analytics"
-        Set-LoggingConfigInAppSettings -SubscriptionId $subscription.Id -AppServiceName $SCEPmanAppServiceName -ResourceGroup $SCEPmanResourceGroup -DeploymentSlotName $DeploymentSlotName -SkipAppRoleAssignments:$SkipAppRoleAssignments -ServicePrincipals $servicePrincipals -DeploymentSlots $deploymentSlotsSc
+        Set-LoggingConfigInAppSettings -SubscriptionId $subscription.Id -AppServiceName $SCEPmanAppServiceName -ResourceGroup $SCEPmanResourceGroup -DeploymentSlotName $DeploymentSlotName -ServicePrincipals $servicePrincipals -DeploymentSlots $deploymentSlotsSc
     } else {
         Write-Information "Skipping Log Analytics configuration as -SkipLoggingConfig is set"
     }
 
     if (-not $SkipLoggingConfig.IsPresent -and -not $SkipCertificateMaster) {
         Write-Information "Connecting Certificate Master to Log Analytics"
-        Set-LoggingConfigInAppSettings -SubscriptionId $subscription.Id -AppServiceName $CertMasterAppServiceName -ResourceGroup $CertMasterResourceGroup -ServicePrincipals @($serviceprincipalcm.principalId) -SkipAppRoleAssignments:$SkipAppRoleAssignments
+        Set-LoggingConfigInAppSettings -SubscriptionId $subscription.Id -AppServiceName $CertMasterAppServiceName -ResourceGroup $CertMasterResourceGroup -ServicePrincipals @($serviceprincipalcm.principalId)
     }
 
     Write-Information "Adding permissions for SCEPman on the Key Vault"
-    $keyVault = FindConfiguredKeyVault -SCEPmanResourceGroup $SCEPmanResourceGroup -SCEPmanAppServiceName $SCEPmanAppServiceName
+    $keyVault = FindConfiguredKeyVault -SCEPmanResourceGroup $SCEPmanResourceGroup -SCEPmanAppServiceName $SCEPmanAppServiceName -SubscriptionId $subscription.Id
     foreach ($scepmanServicePrincipal in $serviceprincipalOfScDeploymentSlots) {
         if ($PSCmdlet.ShouldProcess($keyVault.name, "Adding permissions for SCEPman on the Key Vault")) {
             AddSCEPmanPermissionsToKeyVault -KeyVault $keyVault -PrincipalId $scepmanServicePrincipal
@@ -268,14 +268,14 @@ function Complete-SCEPmanInstallation
             $permissionLevelCertMaster = SetManagedIdentityPermissions -principalId $serviceprincipalcm.principalId -resourcePermissions $resourcePermissionsForCertMaster -GraphBaseUri $GraphBaseUri -SkipAppRoleAssignments $SkipAppRoleAssignments
             Write-Information "Certificate Master's permission level is $permissionLevelCertMaster"
 
-            $appregsc = CreateSCEPmanAppRegistration -AzureADAppNameForSCEPman $AzureADAppNameForSCEPman -CertMasterServicePrincipalId $serviceprincipalcm.principalId -GraphBaseUri $GraphBaseUri
+            $appregsc = CreateSCEPmanAppRegistration -AzureADAppNameForSCEPman $AzureADAppNameForSCEPman -CertMasterServicePrincipalId $serviceprincipalcm.principalId -GraphBaseUri $GraphBaseUri -SkipAppRoleAssignments $SkipAppRoleAssignments
 
             $CertMasterHostNames = GetAppServiceHostNames -appServiceName $CertMasterAppServiceName -SCEPmanResourceGroup $SCEPmanResourceGroup
             $CertMasterBaseURLs = @($CertMasterHostNames | ForEach-Object { "https://$_" })
             $CertMasterBaseURL = $CertMasterBaseURLs[0]
             Write-Verbose "CertMaster web app url are $CertMasterBaseURL"
 
-            $appregcm = CreateCertMasterAppRegistration -AzureADAppNameForCertMaster $AzureADAppNameForCertMaster -CertMasterBaseURLs $CertMasterBaseURLs -SkipAutoGrant $SkipAppRoleAssignments
+            $appregcm = CreateCertMasterAppRegistration -AzureADAppNameForCertMaster $AzureADAppNameForCertMaster -CertMasterBaseURLs $CertMasterBaseURLs -SkipAutoGrant $SkipAppRoleAssignments -SkipAppRoleAssignments $SkipAppRoleAssignments
         }
     }
 
